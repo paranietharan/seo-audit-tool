@@ -15,7 +15,6 @@ type Config struct {
 	RateLimitRPM       int
 	APIKeyRateLimitRPM int
 	APIKeys            map[string]struct{}
-	AuditCacheTTLSecs  int
 	MaxBodyBytes       int64
 	DefaultMaxPages    int
 	MaxPagesLimit      int
@@ -39,7 +38,6 @@ func Load() *Config {
 		RateLimitRPM:       getInt("RATE_LIMIT_RPM", 20),
 		APIKeyRateLimitRPM: getInt("API_KEY_RATE_LIMIT_RPM", 120),
 		APIKeys:            apiKeys,
-		AuditCacheTTLSecs:  getInt("AUDIT_CACHE_TTL_SECONDS", 900),
 		MaxBodyBytes:       int64(getInt("MAX_BODY_BYTES", 65536)),
 		DefaultMaxPages:    getInt("DEFAULT_MAX_PAGES", 10),
 		MaxPagesLimit:      getInt("MAX_PAGES_LIMIT", 25),

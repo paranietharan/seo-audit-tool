@@ -51,12 +51,21 @@ Configure these variables in `.env` (see [.env.example](.env.example)):
 | `RATE_LIMIT_RPM` | `20` | Anonymous per-IP requests per minute |
 | `API_KEY_RATE_LIMIT_RPM` | `120` | Authenticated `X-API-Key` requests per minute |
 | `API_KEYS` | *(empty)* | Optional comma-separated API keys for higher limits |
-| `AUDIT_CACHE_TTL_SECONDS` | `900` | Completed audit cache TTL in seconds |
+| `MAX_BODY_BYTES` | `65536` | Maximum HTTP request body size in bytes |
+| `DEFAULT_MAX_PAGES` | `10` | Default `max_pages` crawl budget when omitted |
+| `MAX_PAGES_LIMIT` | `25` | Upper cap enforced on `max_pages` per audit |
+| `DEBUG` | `false` | Enables Gin debug mode in `api-service` when `true` |
 | `WORKER_CONCURRENCY` | `2` | Concurrent crawl workers in `audit-service` |
 | `CRAWL_TIMEOUT_SECONDS` | `120` | Per-audit crawl timeout in seconds |
+| `REPORT_WORKER_CONCURRENCY` | `2` | Concurrent report workers in `report-service` |
+| `AUDIT_CACHE_TTL_SECONDS` | `900` | Completed audit cache TTL in seconds |
+| `LOG_LEVEL` | `INFO` | Logging verbosity for `report-service` |
 | `LLM_PROVIDER_ORDER` | `gemini,openrouter` | Ordered LLM providers before deterministic fallback |
 | `LLM_TIMEOUT_SECONDS` | `25` | Per-provider LLM request timeout in seconds |
 | `GEMINI_API_KEY` | *(empty)* | Google Gemini API key |
 | `GEMINI_MODEL` | *(empty)* | Gemini model name (e.g. `gemini-2.5-flash`) |
 | `OPENROUTER_API_KEY` | *(empty)* | OpenRouter API key |
 | `OPENROUTER_MODEL` | *(empty)* | OpenRouter model identifier |
+| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenRouter API base URL |
+
+When running services standalone outside Docker Compose, you can also override `PORT`, `CHROMIUM_PATH`, `CONSUMER_NAME`, and `ENABLE_WORKER`.

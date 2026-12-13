@@ -72,11 +72,14 @@ services:
       - DATABASE_URL=${DATABASE_URL:-postgres://postgres:postgres@postgres:5432/seo_audit?sslmode=disable}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - ENABLE_WORKER=true
+      - REPORT_WORKER_CONCURRENCY=${REPORT_WORKER_CONCURRENCY:-2}
       - AUDIT_CACHE_TTL_SECONDS=${AUDIT_CACHE_TTL_SECONDS:-900}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - OPENROUTER_MODEL=${OPENROUTER_MODEL:-}
+      - OPENROUTER_BASE_URL=${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
       - LLM_PROVIDER_ORDER=${LLM_PROVIDER_ORDER:-gemini,openrouter}
       - LLM_TIMEOUT_SECONDS=${LLM_TIMEOUT_SECONDS:-25}
     healthcheck:
@@ -103,7 +106,10 @@ services:
       - RATE_LIMIT_RPM=${RATE_LIMIT_RPM:-20}
       - API_KEY_RATE_LIMIT_RPM=${API_KEY_RATE_LIMIT_RPM:-120}
       - API_KEYS=${API_KEYS:-}
-      - AUDIT_CACHE_TTL_SECONDS=${AUDIT_CACHE_TTL_SECONDS:-900}
+      - MAX_BODY_BYTES=${MAX_BODY_BYTES:-65536}
+      - DEFAULT_MAX_PAGES=${DEFAULT_MAX_PAGES:-10}
+      - MAX_PAGES_LIMIT=${MAX_PAGES_LIMIT:-25}
+      - DEBUG=${DEBUG:-false}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/readyz || exit 1"]
       interval: 10s

@@ -18,7 +18,6 @@ type Config struct {
 	WorkerConcurrency int
 	CrawlTimeout      time.Duration
 	ConsumerName      string
-	Debug             bool
 }
 
 // NewConfig loads environment variables (and optional .env) into Config.
@@ -38,7 +37,6 @@ func NewConfig() *Config {
 		WorkerConcurrency: getInt("WORKER_CONCURRENCY", 2),
 		CrawlTimeout:      time.Duration(getInt("CRAWL_TIMEOUT_SECONDS", 120)) * time.Second,
 		ConsumerName:      getEnv("CONSUMER_NAME", hostname),
-		Debug:             strings.EqualFold(getEnv("DEBUG", "false"), "true"),
 	}
 }
 
