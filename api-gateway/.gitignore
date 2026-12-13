@@ -1,7 +1,0 @@
-# Binaries
-main
-main.exe
-*.exe
-
-# OS files
-.DS_Store

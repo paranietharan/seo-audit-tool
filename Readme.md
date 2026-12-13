@@ -1,180 +1,72 @@
 # SEO Audit Tool
 
-The backend for a web application for crawling web pages, checking technical SEO signals, and generating structured audit reports using **Go (Gin & Go-Rod)**, **Python (FastAPI)**, and **Google Gemini**. The React frontend lives in [seo-audit-tool-web](https://github.com/paranietharan/seo-audit-tool-web).
+An asynchronous, multi-service backend for crawling web pages in headless Chromium, inspecting technical SEO signals and broken links, storing audit history in PostgreSQL, streaming live job progress via Server-Sent Events (SSE), and generating structured SEO reports using Google Gemini, OpenRouter, and a deterministic fallback scorer.
 
 ---
 
-## Architecture
+## Running with Make
 
-```
-                           ┌──────────────────────────┐
-                           │   Frontend (React/Vite)  │
-                           │        Port: 3000        │
-                           └─────────────┬────────────┘
-                                         │
-                                         │ HTTP / REST
-                                         ▼
-                           ┌──────────────────────────┐
-                           │   API Gateway (Go/Gin)   │
-                           │        Port: 8080        │
-                           └──────┬────────────┬──────┘
-                                  │            │
-              POST /api/audit     │            │ POST /api/report
-                                  ▼            ▼
-              ┌─────────────────────────┐   ┌───────────────────────────────┐
-              │  Audit Service (Go/Rod) │◄──┤ Report Service (FastAPI)      │
-              │       Port: 8081        │   │        Port: 8082             │
-              └─────────────────────────┘   └───────────────┬───────────────┘
-                                                            │
-                                                            │ Google GenAI SDK
-                                                            ▼
-                                             ┌───────────────────────────────┐
-                                             │   Google Gemini 2.0 Flash     │
-                                             │  (+ Rule-Based Score Fallback)│
-                                             └───────────────────────────────┘
-```
+First copy the sample environment file and set any required values:
 
-### Services
-1. **`api-gateway` (`Go / Gin`, `:8080`)**: Reverse proxy that handles CORS, request validation, and routing between the React frontend, `audit-service`, and `report-service`.
-2. **`audit-service` (`Go / Go-Rod / GoQuery`, `:8081`)**: Headless Chromium crawler with a 4-tab concurrency semaphore. Renders client-side JavaScript pages, extracts meta tags, canonical/OpenGraph URLs, heading hierarchy (`H1`/`H2`), links, and images missing `alt` attributes, and validates resolved IPs before crawling to block private/loopback SSRF targets.
-3. **`report-service` (`Python / FastAPI`, `:8082`)**: Calls `audit-service` to collect raw page metrics and prompts Google Gemini (using the explicitly configured `GEMINI_MODEL`) for a structured JSON SEO report. Includes a deterministic rule-based scoring fallback (`_fallback_rule_based_report`) so reports still complete if the Gemini API times out or hits quota limits.
-4. **[Web frontend](https://github.com/paranietharan/seo-audit-tool-web) (`React 18 / Vite / Tailwind CSS`, `:3000`)**: Separately maintained dashboard for running audits and viewing reports.
-
----
-
-## Quick Start with Docker Compose
-
-### 1. Configure Environment
 ```bash
-git clone https://github.com/paranietharan/seo-audit-tool.git
-cd seo-audit-tool
 cp .env.example .env
 ```
 
-Set your Gemini API key in `.env` (if omitted or quota-exhausted, `report-service` falls back to its built-in rule-based scorer):
-```env
-GEMINI_API_KEY=your_gemini_api_key_here
-```
+### Database Only (PostgreSQL & Redis)
 
-### 2. Start Backend Services
 ```bash
-docker compose up --build
+make db-up      # Start PostgreSQL and Redis containers
+make db-down    # Stop and remove PostgreSQL and Redis containers
 ```
 
-- **Frontend Dashboard**: Run the separate [web app](https://github.com/paranietharan/seo-audit-tool-web) on `http://localhost:3000`.
-- **API Gateway**: `http://localhost:8080`
-- **Audit Service Health**: `http://localhost:8081/health`
-- **Report Service OpenAPI Docs**: `http://localhost:8082/docs`
+### Database + All Services
+
+```bash
+make build      # Build (or rebuild) all service Docker images
+make up         # Start PostgreSQL, Redis, audit-service, report-service, and api-service
+make down       # Stop and remove all containers
+```
+
+### Database + Services + Migrations
+
+```bash
+make up-migrate    # Start DB/Redis, apply migrations/*.sql, and start all services
+make down-migrate  # Stop all containers and remove volumes
+make migrate       # Apply migrations/*.sql to a running PostgreSQL container
+```
 
 ---
 
-## Running Services Locally
+## Configuration
 
-### 1. API Gateway (`api-gateway`)
-```bash
-cd api-gateway
-go run cmd/main.go
-# Listens on :8080
-```
+Configure these variables in `.env` (see [.env.example](.env.example)):
 
-### 2. Audit Service (`audit-service`)
-Requires Chrome or Chromium installed locally:
-```bash
-cd audit-service
-go run cmd/main.go
-# Listens on :8081
-```
+| Variable | Default | Description |
+| --- | --- | --- |
+| `POSTGRES_USER` | `postgres` | PostgreSQL username |
+| `POSTGRES_PASSWORD` | `postgres` | PostgreSQL password |
+| `POSTGRES_DB` | `seo_audit` | PostgreSQL database name |
+| `DATABASE_URL` | `postgres://postgres:postgres@postgres:5432/seo_audit?sslmode=disable` | PostgreSQL connection URI |
+| `REDIS_URL` | `redis://redis:6379/0` | Redis connection URI |
+| `ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated CORS origin allowlist |
+| `RATE_LIMIT_RPM` | `20` | Anonymous per-IP requests per minute |
+| `API_KEY_RATE_LIMIT_RPM` | `120` | Authenticated `X-API-Key` requests per minute |
+| `API_KEYS` | *(empty)* | Optional comma-separated API keys for higher limits |
+| `MAX_BODY_BYTES` | `65536` | Maximum HTTP request body size in bytes |
+| `DEFAULT_MAX_PAGES` | `10` | Default `max_pages` crawl budget when omitted |
+| `MAX_PAGES_LIMIT` | `25` | Upper cap enforced on `max_pages` per audit |
+| `DEBUG` | `false` | Enables Gin debug mode in `api-service` when `true` |
+| `WORKER_CONCURRENCY` | `2` | Concurrent crawl workers in `audit-service` |
+| `CRAWL_TIMEOUT_SECONDS` | `120` | Per-audit crawl timeout in seconds |
+| `REPORT_WORKER_CONCURRENCY` | `2` | Concurrent report workers in `report-service` |
+| `AUDIT_CACHE_TTL_SECONDS` | `900` | Completed audit cache TTL in seconds |
+| `LOG_LEVEL` | `INFO` | Logging verbosity for `report-service` |
+| `LLM_PROVIDER_ORDER` | `gemini,openrouter` | Ordered LLM providers before deterministic fallback |
+| `LLM_TIMEOUT_SECONDS` | `25` | Per-provider LLM request timeout in seconds |
+| `GEMINI_API_KEY` | *(empty)* | Google Gemini API key |
+| `GEMINI_MODEL` | *(empty)* | Gemini model name (e.g. `gemini-2.5-flash`) |
+| `OPENROUTER_API_KEY` | *(empty)* | OpenRouter API key |
+| `OPENROUTER_MODEL` | *(empty)* | OpenRouter model identifier |
+| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenRouter API base URL |
 
-### 3. Report Service (`report-service`)
-```bash
-cd report-service
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-export GEMINI_API_KEY="your-api-key"
-uvicorn main:app --host 0.0.0.0 --port 8082 --reload
-```
-
-### 4. Web frontend
-
-See the [web repository](https://github.com/paranietharan/seo-audit-tool-web) for installation, configuration, and Docker instructions.
-
----
-
-## API Reference
-
-### 1. Full Crawl & SEO Report
-`POST /api/report` (via Gateway `:8080` or directly on `:8082/report`)
-
-**Request:**
-```json
-{
-  "url": "https://example.com"
-}
-```
-
-**Response (`200 OK`):**
-```json
-{
-  "audit": {
-    "url": "https://example.com",
-    "title": "Example Domain",
-    "meta_description": "",
-    "canonical_url": "https://example.com",
-    "robots_meta": "",
-    "viewport_meta": "width=device-width, initial-scale=1",
-    "h1_count": 1,
-    "h2_count": 0,
-    "heading_issues": [],
-    "word_count": 125,
-    "page_load_ms": 320,
-    "status_code": 200,
-    "has_structured_data": false,
-    "internal_links": [],
-    "external_links": [
-      {
-        "href": "https://www.iana.org/domains/example",
-        "text": "More information..."
-      }
-    ],
-    "images_missing_alt": []
-  },
-  "report": {
-    "score": 82,
-    "summary": "The page loads quickly and has a single H1 tag, but is missing a meta description and structured data.",
-    "issues": [
-      {
-        "severity": "warning",
-        "category": "Meta Tags",
-        "description": "Missing meta description tag.",
-        "recommendation": "Add a meta description between 120 and 160 characters."
-      }
-    ],
-    "quick_wins": [
-      "Add a meta description to improve search snippet click-through rates."
-    ],
-    "strengths": [
-      "Single H1 heading present.",
-      "Fast page load time (320 ms)."
-    ]
-  }
-}
-```
-
-### 2. Raw Technical Crawl Only
-`POST /api/audit` (via Gateway `:8080` or `:8081/audit`)
-
-```json
-{
-  "url": "https://example.com"
-}
-```
-
-### 3. Health Check
-`GET /health` on `:8080`, `:8081`, or `:8082` returns `{"status": "ok"}`.
-
-## Report service verification
-
-Use Python 3.12. Install `report-service/requirements.txt` and pytest, then run `python -m pytest` from `report-service/`. Tests mock provider calls and need no API key. The service uses the supported `google-genai` SDK. Set both `GEMINI_API_KEY` and `GEMINI_MODEL` to a model available to your account; when either is absent, or generation fails, reports use deterministic rule-based scoring. Provider error details are not returned in reports.
-
-CI tests both Go modules with Go 1.27.3; the web repository runs its own build checks.
+When running services standalone outside Docker Compose, you can also override `PORT`, `CHROMIUM_PATH`, `CONSUMER_NAME`, and `ENABLE_WORKER`.
