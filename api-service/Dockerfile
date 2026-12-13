@@ -11,9 +11,14 @@ RUN CGO_ENABLED=0 GOOS=linux go build -o main ./cmd/main.go
 
 FROM alpine:3.24
 
+RUN apk add --no-cache ca-certificates wget \
+    && adduser -D -u 10001 appuser
+
 WORKDIR /app
 
-COPY --from=builder /app/main .
+COPY --from=builder --chown=appuser:appuser /app/main .
+
+USER appuser
 
 ENV PORT=8080
 EXPOSE 8080

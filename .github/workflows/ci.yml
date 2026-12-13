@@ -12,8 +12,8 @@ jobs:
           go-version: '1.27.3'
           cache: false
       - run: |
-          for module in api-gateway audit-service; do
-            (cd "$module" && GOWORK=off go test -race ./...)
+          for module in api-service audit-service; do
+            (cd "$module" && GOWORK=off go vet ./... && GOWORK=off go test -race ./... && GOWORK=off go build ./...)
           done
   reports:
     runs-on: ubuntu-latest

@@ -1,4 +1,4 @@
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Literal
 from pydantic import BaseModel, Field, HttpUrl, TypeAdapter, field_validator
 
 
@@ -13,10 +13,29 @@ class ReportRequest(BaseModel):
 
 
 class Issue(BaseModel):
-    severity: str = Field(default="info", description="Severity level: critical, warning, or info")
+    severity: Literal["critical", "warning", "info"] = Field(
+        default="info",
+        description="Severity level: critical, warning, or info",
+    )
     category: str = Field(default="General", description="Category of the SEO issue")
     description: str = Field(default="", description="Detailed explanation of the issue")
     recommendation: str = Field(default="", description="Actionable fix or advice")
+
+    @field_validator("severity", mode="before")
+    @classmethod
+    def normalize_severity(cls, value: Any) -> str:
+        raw = str(value or "info").strip().lower()
+        mapping = {
+            "critical": "critical",
+            "high": "critical",
+            "error": "critical",
+            "warning": "warning",
+            "warn": "warning",
+            "medium": "warning",
+            "info": "info",
+            "low": "info",
+        }
+        return mapping.get(raw, "info")
 
 
 class GeminiReport(BaseModel):
@@ -25,6 +44,9 @@ class GeminiReport(BaseModel):
     issues: List[Issue] = Field(default_factory=list, description="List of detected SEO issues")
     quick_wins: List[str] = Field(default_factory=list, description="List of high-impact quick fixes")
     strengths: List[str] = Field(default_factory=list, description="List of positive SEO aspects")
+
+
+SEOAuditReport = GeminiReport
 
 
 class ReportResponse(BaseModel):

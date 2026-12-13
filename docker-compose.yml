@@ -2,53 +2,111 @@ networks:
   seo-net:
     driver: bridge
 
+volumes:
+  pgdata:
+  redisdata:
+
 services:
+  postgres:
+    image: postgres:16-alpine
+    networks: [seo-net]
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+      - POSTGRES_DB=${POSTGRES_DB:-seo_audit}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-seo_audit}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    networks: [seo-net]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   audit-service:
     build: ./audit-service
     networks: [seo-net]
+    shm_size: "1gb"
+    mem_limit: 1536m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       - PORT=8081
+      - DATABASE_URL=${DATABASE_URL:-postgres://postgres:postgres@postgres:5432/seo_audit?sslmode=disable}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - CHROMIUM_PATH=/usr/bin/chromium-browser
+      - WORKER_CONCURRENCY=${WORKER_CONCURRENCY:-2}
+      - CRAWL_TIMEOUT_SECONDS=${CRAWL_TIMEOUT_SECONDS:-120}
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/health || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/readyz || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 3
-      start_period: 5s
+      retries: 5
+      start_period: 10s
 
   report-service:
     build: ./report-service
     networks: [seo-net]
     depends_on:
-      audit-service:
+      postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     environment:
       - PORT=8082
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - DATABASE_URL=${DATABASE_URL:-postgres://postgres:postgres@postgres:5432/seo_audit?sslmode=disable}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - ENABLE_WORKER=true
+      - AUDIT_CACHE_TTL_SECONDS=${AUDIT_CACHE_TTL_SECONDS:-900}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-}
-      - AUDIT_SERVICE_URL=http://audit-service:8081
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - OPENROUTER_MODEL=${OPENROUTER_MODEL:-}
+      - LLM_PROVIDER_ORDER=${LLM_PROVIDER_ORDER:-gemini,openrouter}
+      - LLM_TIMEOUT_SECONDS=${LLM_TIMEOUT_SECONDS:-25}
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8082/health')\" || exit 1"]
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8082/readyz')\" || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 3
-      start_period: 5s
+      retries: 5
+      start_period: 10s
 
-  api-gateway:
-    build: ./api-gateway
+  api-service:
+    build: ./api-service
     networks: [seo-net]
     depends_on:
-      audit-service:
+      postgres:
         condition: service_healthy
-      report-service:
+      redis:
         condition: service_healthy
     ports: ["8080:8080"]
     environment:
       - PORT=8080
-      - AUDIT_SERVICE_URL=http://audit-service:8081
-      - REPORT_SERVICE_URL=http://report-service:8082
+      - DATABASE_URL=${DATABASE_URL:-postgres://postgres:postgres@postgres:5432/seo_audit?sslmode=disable}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      - RATE_LIMIT_RPM=${RATE_LIMIT_RPM:-20}
+      - API_KEY_RATE_LIMIT_RPM=${API_KEY_RATE_LIMIT_RPM:-120}
+      - API_KEYS=${API_KEYS:-}
+      - AUDIT_CACHE_TTL_SECONDS=${AUDIT_CACHE_TTL_SECONDS:-900}
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/readyz || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 3
+      retries: 5
       start_period: 5s
