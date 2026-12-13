@@ -22,6 +22,7 @@ make db-down    # Stop and remove PostgreSQL and Redis containers
 ### Database + All Services
 
 ```bash
+make build      # Build (or rebuild) all service Docker images
 make up         # Start PostgreSQL, Redis, audit-service, report-service, and api-service
 make down       # Stop and remove all containers
 ```

@@ -135,6 +135,7 @@ func detectChromiumBinary() string {
 		return envPath
 	}
 	for _, path := range []string{
+		"/headless-shell/headless-shell",
 		"/usr/bin/chromium",
 		"/usr/bin/chromium-browser",
 		"/usr/bin/google-chrome",
@@ -168,6 +169,7 @@ func (s *Scraper) launchBrowser() error {
 		l = l.Bin(s.binPath)
 	}
 	l = l.NoSandbox(true).
+		Set("disable-setuid-sandbox").
 		Set("disable-dev-shm-usage").
 		Set("disable-gpu").
 		Headless(true)

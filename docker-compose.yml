@@ -19,9 +19,9 @@ services:
       - ./migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-seo_audit}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+      interval: 2s
+      timeout: 3s
+      retries: 15
 
   redis:
     image: redis:7-alpine
@@ -31,13 +31,14 @@ services:
       - redisdata:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
+      interval: 2s
       timeout: 3s
-      retries: 10
+      retries: 15
 
   audit-service:
     build: ./audit-service
     networks: [seo-net]
+    init: true
     shm_size: "1gb"
     mem_limit: 1536m
     depends_on:
@@ -49,15 +50,15 @@ services:
       - PORT=8081
       - DATABASE_URL=${DATABASE_URL:-postgres://postgres:postgres@postgres:5432/seo_audit?sslmode=disable}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
-      - CHROMIUM_PATH=/usr/bin/chromium-browser
+      - CHROMIUM_PATH=/headless-shell/headless-shell
       - WORKER_CONCURRENCY=${WORKER_CONCURRENCY:-2}
       - CRAWL_TIMEOUT_SECONDS=${CRAWL_TIMEOUT_SECONDS:-120}
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/readyz || exit 1"]
-      interval: 10s
+      test: ["CMD", "./main", "--readycheck"]
+      interval: 5s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      start_period: 5s
 
   report-service:
     build: ./report-service
@@ -84,10 +85,10 @@ services:
       - LLM_TIMEOUT_SECONDS=${LLM_TIMEOUT_SECONDS:-25}
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8082/readyz')\" || exit 1"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      start_period: 3s
 
   api-service:
     build: ./api-service
@@ -112,7 +113,7 @@ services:
       - DEBUG=${DEBUG:-false}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/readyz || exit 1"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
       retries: 5
-      start_period: 5s
+      start_period: 3s
