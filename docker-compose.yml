@@ -117,3 +117,13 @@ services:
       timeout: 5s
       retries: 5
       start_period: 3s
+
+  web:
+    build: ./web
+    networks: [seo-net]
+    depends_on:
+      api-service:
+        condition: service_healthy
+    ports: ["${WEB_PORT:-3000}:80"]
+    environment:
+      - API_GATEWAY_URL=http://api-service:8080

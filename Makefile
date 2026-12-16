@@ -47,7 +47,7 @@ migrate:
 	done
 
 up-migrate: db-up migrate
-	$(COMPOSE) up -d audit-service report-service api-service
+	$(COMPOSE) up -d audit-service report-service api-service web
 
 down-migrate:
 	$(COMPOSE) down -v --remove-orphans

@@ -23,9 +23,13 @@ make db-down    # Stop and remove PostgreSQL and Redis containers
 
 ```bash
 make build      # Build (or rebuild) all service Docker images
-make up         # Start PostgreSQL, Redis, audit-service, report-service, and api-service
+make up         # Start PostgreSQL, Redis, audit-service, report-service, api-service, and web (http://localhost:3000)
 make down       # Stop and remove all containers
 ```
+
+### Web Frontend
+
+The React + Vite frontend lives in [`web/`](web/) and is served via Nginx on `http://localhost:3000` (configurable via `WEB_PORT`) when running Docker Compose, proxying `/api/*` requests and SSE streams to `api-service`.
 
 ### Database + Services + Migrations
 
