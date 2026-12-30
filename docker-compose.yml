@@ -8,7 +8,7 @@ volumes:
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     networks: [seo-net]
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
